@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discord Activity Player</title>
+  <style>
+    body{background:#0d0d0d;color:#fff;font-family:system-ui,Arial,sans-serif;margin:0;padding:24px;text-align:center}
+    h1{margin:0 0 8px;color:#b8a6ff}
+    p{margin:0 0 16px;color:#c9c9c9}
+    .row{display:flex;gap:8px;justify-content:center;margin:8px 0 16px}
+    input{width:min(900px,80vw);padding:10px;border-radius:10px;border:none;font-size:16px}
+    button{background:#5865f2;border:none;color:#fff;padding:10px 18px;border-radius:10px;font-size:16px;cursor:pointer}
+    button:hover{background:#4752c4}
+    #player{display:flex;justify-content:center}
+    iframe{width:min(1100px,90vw);height:min(62vh,640px);border:none;border-radius:12px;background:#000}
+    .hint{margin-top:10px;font-size:12px;color:#9aa0a6}
+  </style>
+</head>
+<body>
+  <h1>🎬 Discord Activity Player</h1>
+  <p>Вставь ссылку с YouTube или Twitch и нажми «Открыть»</p>
+
+  <div class="row">
+    <input id="url" placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ или https://www.twitch.tv/CHANNEL"/>
+    <button onclick="openStream()">Открыть</button>
+  </div>
+
+  <div id="player"></div>
+  <div class="hint">YouTube работает только на https-домене (внутри Discord/Vercel). Открывать файл локально (file://) — нельзя.</div>
+
+  <script>
+    // поменяй на свой домен Vercel:
+    const VERCEL_DOMAIN = window.location.hostname; // например: discord-activity-one.vercel.app
+
+    function ytIdFromAny(url){
+      try{
+        const u = new URL(url);
+        if (u.hostname.includes('youtu.be')) return u.pathname.slice(1);
+        if (u.hostname.includes('youtube.com')){
+          if (u.pathname.startsWith('/shorts/')) return u.pathname.split('/')[2];
+          if (u.searchParams.get('v')) return u.searchParams.get('v');
+          // плейлист/другие форматы не поддерживаем как видео — отдадим как есть
+        }
+      }catch(e){}
+      return null;
+    }
+
+    function openStream(){
+      const input = document.getElementById('url').value.trim();
+      if (!input) return;
+
+      let embedUrl = '';
+      // YouTube → всегда embed + origin
+      const ytId = ytIdFromAny(input);
+      if (ytId){
+        embedUrl = `https://www.youtube.com/embed/${ytId}?autoplay=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+      }
+      // Twitch → player + parent (обязательно!)
+      else if (input.includes('twitch.tv')){
+        const channel = input.split('twitch.tv/')[1].split('/')[0];
+        embedUrl = `https://player.twitch.tv/?channel=${encodeURIComponent(channel)}&parent=${encodeURIComponent(VERCEL_DOMAIN)}&muted=false&autoplay=true`;
+      }
+      // иначе попробуем просто открыть как есть (может быть /embed/ уже готовый)
+      else {
+        embedUrl = input;
+      }
+
+      document.getElementById('player').innerHTML = `
+        <iframe
+          src="${embedUrl}"
+          allow="autoplay; encrypted-media; picture-in-picture"
+          allowfullscreen
+        ></iframe>
+      `;
+    }
+  </script>
+</body>
+</html>
